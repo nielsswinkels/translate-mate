@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Translate Mate</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .card {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+            padding: 40px;
+            max-width: 560px;
+            width: 100%;
+        }
+        h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #6e6e73;
+            margin-bottom: 32px;
+            font-size: 15px;
+        }
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #6e6e73;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+        input[type="url"], select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid #d2d2d7;
+            border-radius: 10px;
+            font-size: 16px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+            background: #fff;
+        }
+        input[type="url"]:focus, select:focus {
+            outline: none;
+            border-color: #0071e3;
+            box-shadow: 0 0 0 3px rgba(0,113,227,0.15);
+        }
+        .field { margin-bottom: 20px; }
+        .lang-row {
+            display: flex;
+            gap: 12px;
+        }
+        .lang-row .field { flex: 1; }
+        .swap-btn {
+            align-self: flex-end;
+            background: none;
+            border: 1.5px solid #d2d2d7;
+            border-radius: 10px;
+            padding: 12px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: background 0.2s;
+            margin-bottom: 20px;
+        }
+        .swap-btn:hover { background: #f5f5f7; }
+        button[type="submit"] {
+            width: 100%;
+            padding: 14px;
+            background: #0071e3;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+        button[type="submit"]:hover { background: #0077ed; }
+        button[type="submit"]:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+        .error {
+            background: #fff0f0;
+            color: #d00;
+            border: 1px solid #fcc;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-top: 16px;
+            font-size: 14px;
+            display: none;
+        }
+        .loading-bar {
+            height: 3px;
+            background: linear-gradient(90deg, #0071e3 0%, #64acff 50%, #0071e3 100%);
+            background-size: 200% 100%;
+            border-radius: 2px;
+            margin-top: 16px;
+            display: none;
+            animation: shimmer 1.5s ease-in-out infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Translate Mate</h1>
+        <p class="subtitle">Translate any article and get a shareable link</p>
+
+        <form id="translate-form">
+            <div class="field">
+                <label for="url">Article URL</label>
+                <input type="url" id="url" name="url" required autofocus
+                       placeholder="https://example.com/article">
+            </div>
+
+            <div class="lang-row">
+                <div class="field">
+                    <label for="source_lang">From</label>
+                    <select id="source_lang" name="source_lang">
+                        <optgroup label="Favorites">
+                            {% for code, name in favorite_languages %}
+                            <option value="{{ code }}" {% if code == "nl" %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        <optgroup label="All languages">
+                            {% for code, name in all_languages %}
+                            {% if code not in ["nl", "en", "sv"] %}
+                            <option value="{{ code }}">{{ name }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </optgroup>
+                    </select>
+                </div>
+
+                <button type="button" class="swap-btn" onclick="swapLangs()" title="Swap languages">&#8596;</button>
+
+                <div class="field">
+                    <label for="target_lang">To</label>
+                    <select id="target_lang" name="target_lang">
+                        <optgroup label="Favorites">
+                            {% for code, name in favorite_languages %}
+                            <option value="{{ code }}" {% if code == "sv" %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        <optgroup label="All languages">
+                            {% for code, name in all_languages %}
+                            {% if code not in ["nl", "en", "sv"] %}
+                            <option value="{{ code }}">{{ name }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" id="submit-btn">Translate</button>
+            <div class="loading-bar" id="loading-bar"></div>
+            <div class="error" id="error-msg"></div>
+        </form>
+    </div>
+
+    <script>
+        function swapLangs() {
+            const s = document.getElementById('source_lang');
+            const t = document.getElementById('target_lang');
+            const tmp = s.value;
+            s.value = t.value;
+            t.value = tmp;
+        }
+
+        document.getElementById('translate-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const btn = document.getElementById('submit-btn');
+            const bar = document.getElementById('loading-bar');
+            const err = document.getElementById('error-msg');
+
+            btn.disabled = true;
+            btn.textContent = 'Translating\u2026';
+            bar.style.display = 'block';
+            err.style.display = 'none';
+
+            try {
+                const res = await fetch('/translate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: document.getElementById('url').value,
+                        source_lang: document.getElementById('source_lang').value,
+                        target_lang: document.getElementById('target_lang').value,
+                    }),
+                });
+
+                if (!res.ok) {
+                    const data = await res.json();
+                    throw new Error(data.detail || 'Translation failed');
+                }
+
+                const data = await res.json();
+                window.location.href = '/t/' + data.slug;
+            } catch (error) {
+                err.textContent = error.message;
+                err.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Translate';
+                bar.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
